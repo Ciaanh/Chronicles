@@ -676,12 +676,9 @@ function private.Core.StateManager.notifySubscribers(key, newValue, oldValue)
     end
     for subscriberId, callback in pairs(subscribers[key]) do
         if type(callback) == "function" then
-            -- pcall isolates one subscriber's failure from the others, but we
-            -- fail fast: surface the error in-game rather than swallowing it.
-            local success, errorMsg = pcall(callback, newValue, oldValue, key)
-            if not success then
-                geterrorhandler()(errorMsg)
-            end
+            -- securecallfunction: a failing subscriber is reported (BugSack, with its
+            -- stack) and the others still run.
+            securecallfunction(callback, newValue, oldValue, key)
         end
     end
 end

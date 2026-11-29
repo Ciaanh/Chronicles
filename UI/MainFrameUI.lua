@@ -130,13 +130,10 @@ function MainFrameUIMixin:EnableStateSubscriptions()
 		private.Core.StateManager.subscribe(definition.key, definition.callback, definition.id)
 
 		if definition.callback then
-			local success, currentValue = pcall(private.Core.StateManager.getState, definition.key)
-			if success then
-				local ok, err = pcall(definition.callback, currentValue, nil)
-				if not ok then
-					geterrorhandler()(err)
-				end
-			end
+			-- securecallfunction: a failing subscriber is reported (BugSack) and the others still get
+			-- their current value.
+			local currentValue = private.Core.StateManager.getState(definition.key)
+			securecallfunction(definition.callback, currentValue, nil)
 		end
 	end
 
@@ -580,8 +577,8 @@ function MainFrameUIMixin:UpdateEventBookContent(eventSelection)
 		local event = Chronicles.Data:FindEventByIdAndCollection(eventSelection.eventId, eventSelection.collectionName)
 		if event then
 			-- Transform to book format and display
-			local success, bookContent = pcall(private.Core.Events.TransformEventToBook, event)
-			if success and bookContent then
+			local bookContent = private.Core.Events.TransformEventToBook(event)
+			if bookContent then
 				eventBook:OnContentReceived(bookContent)
 				self:UpdateEventFooterLinks(eventBook, event)
 				return
@@ -648,8 +645,8 @@ function MainFrameUIMixin:UpdateCharacterBookContent(characterSelection)
 			Chronicles.Data:FindCharacterByIdAndCollection(characterSelection.characterId, characterSelection.collectionName)
 		if character then
 			-- Transform to book format and display
-			local success, bookContent = pcall(private.Core.Characters.TransformCharacterToBook, character)
-			if success and bookContent then
+			local bookContent = private.Core.Characters.TransformCharacterToBook(character)
+			if bookContent then
 				characterBook:OnContentReceived(bookContent)
 				return
 			end
@@ -674,8 +671,8 @@ function MainFrameUIMixin:UpdateFactionBookContent(factionSelection)
 			Chronicles.Data:FindFactionByIdAndCollection(factionSelection.factionId, factionSelection.collectionName)
 		if faction then
 			-- Transform to book format and display
-			local success, bookContent = pcall(private.Core.Factions.TransformFactionToBook, faction)
-			if success and bookContent then
+			local bookContent = private.Core.Factions.TransformFactionToBook(faction)
+			if bookContent then
 				factionBook:OnContentReceived(bookContent)
 				return
 			end

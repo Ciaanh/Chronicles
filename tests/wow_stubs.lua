@@ -79,6 +79,16 @@ _G.geterrorhandler = function()
     end
 end
 
+-- securecallfunction as the game has it: an error goes to the error handler and the call
+-- returns. Under test the handler above re-raises, unless a spec replaces it to record.
+_G.securecallfunction = function(fn, ...)
+    local args, n = { ... }, select("#", ...)
+    local ok, err = pcall(function() return fn(unpack(args, 1, n)) end)
+    if not ok then
+        geterrorhandler()(err)
+    end
+end
+
 -- Some modules reference C_Timer.After; make it a no-op scheduler.
 _G.C_Timer = {
     After = function(_, callback)

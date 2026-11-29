@@ -265,17 +265,13 @@ function SettingsMixin:OnSettingsTabSelected(tabNameOrData)
     for key, tab in pairs(self.TabUI.Tabs or {}) do
         if tab.TabFrame then
             if type(tab.Load) == "function" and not tab.IsLoaded then
-                local success, errorMsg = pcall(tab.Load, self, tab.TabFrame)
-                if success then
-                    tab.IsLoaded = true
-                else
-                    geterrorhandler()(errorMsg)
-                end
+                tab.Load(self, tab.TabFrame)
+                tab.IsLoaded = true
             end
 
             local isSelected = (key == tabName)
             if type(tab.TabFrame.SetShown) == "function" then
-                pcall(tab.TabFrame.SetShown, tab.TabFrame, isSelected)
+                tab.TabFrame:SetShown(isSelected)
             end
 
             if isSelected then
@@ -284,7 +280,7 @@ function SettingsMixin:OnSettingsTabSelected(tabNameOrData)
                 if content and content.checkboxes and #content.checkboxes > 0 then
                     local totalHeight = SettingsMixin.ComputeCheckboxContentHeight(#content.checkboxes)
                     if type(content.SetSize) == "function" and type(scrollFrame.GetWidth) == "function" then
-                        pcall(content.SetSize, content, scrollFrame:GetWidth() - 20, totalHeight)
+                        content:SetSize(scrollFrame:GetWidth() - 20, totalHeight)
                     end
                 end
             end
@@ -475,10 +471,7 @@ function SettingsMixin:ReportTimelineEmptiness()
         return
     end
 
-    local ok, periods = pcall(business.computeTimelinePeriods)
-    if not ok then
-        return
-    end
+    local periods = business.computeTimelinePeriods()
 
     local hasAnyEvents = false
     for _, period in ipairs(periods or {}) do
@@ -608,9 +601,7 @@ function SettingsMixin:LoadEventTypes(frame)
     updateColumnDivider(frame, #content.checkboxes)
 
     if type(self.UpdateScrollIndicators) == "function" then
-        pcall(function()
-            self:UpdateScrollIndicators(scrollFrame)
-        end)
+        self:UpdateScrollIndicators(scrollFrame)
     end
 
     -- Reset the view to the top. The bar here is the modern ScrollBox-style scroll bar created by
