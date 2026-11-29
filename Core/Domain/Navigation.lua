@@ -52,12 +52,11 @@ local tabSwitcher = nil
 local revealer = nil
 local listeners = {}
 
+-- securecallfunction: a failing listener is reported (BugSack, with its stack) and the
+-- others still run.
 local function notify()
     for _, listener in ipairs(listeners) do
-        local ok, err = pcall(listener)
-        if not ok and geterrorhandler then
-            geterrorhandler()(err)
-        end
+        securecallfunction(listener)
     end
 end
 
@@ -126,12 +125,10 @@ end
 
 local function showEntry(entry)
     if tabSwitcher then
+        -- securecallfunction reports an error and returns, so the flag always clears.
         switchingTab = true
-        local ok, err = pcall(tabSwitcher, entry.kind)
+        securecallfunction(tabSwitcher, entry.kind)
         switchingTab = false
-        if not ok then
-            error(err, 0)
-        end
     end
 
     local stateManager = private.Core.StateManager
@@ -146,10 +143,7 @@ local function showEntry(entry)
     )
 
     if revealer then
-        local ok, err = pcall(revealer, entry)
-        if not ok and geterrorhandler then
-            geterrorhandler()(err)
-        end
+        securecallfunction(revealer, entry)
     end
 end
 
@@ -211,15 +205,12 @@ local function moveTo(newPosition)
     end
 
     position = newPosition
+    -- securecallfunction reports an error and returns, so the flag always clears.
     replaying = true
-    local ok, err = pcall(showEntry, history[position])
+    securecallfunction(showEntry, history[position])
     replaying = false
 
     notify()
-
-    if not ok then
-        error(err, 0)
-    end
     return true
 end
 

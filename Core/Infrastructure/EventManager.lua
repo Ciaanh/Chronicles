@@ -316,20 +316,10 @@ private.Core.EventManager.safeTrigger = function(eventName, data, source)
         return false
     end
 
-    local success, errorMsg =
-        pcall(
-        function()
-            EventRegistry:TriggerEvent(eventName, data)
-        end
-    )
-    if success then
-        return true
-    else
-        -- Fail fast: surface the error in-game (WoW's error handler / BugSack)
-        -- instead of hiding it, while still isolating the caller from the failure.
-        geterrorhandler()(errorMsg)
-        return false
-    end
+    -- EventRegistry (CallbackRegistry) runs each callback through securecallfunction: a failing
+    -- subscriber is reported to BugSack with its stack and the others still run.
+    EventRegistry:TriggerEvent(eventName, data)
+    return true
 end
 
 -- -------------------------
@@ -337,17 +327,8 @@ end
 -- -------------------------
 
 private.Core.EventManager.safeRegisterCallback = function(eventName, callback, owner)
-    local wrappedCallback = function(...)
-        -- pcall isolates one subscriber's failure from the others, but we fail
-        -- fast: forward the error to WoW's handler so it stays visible in-game
-        -- during testing rather than being silently swallowed.
-        local success, errorMsg = pcall(callback, ...)
-        if not success then
-            geterrorhandler()(errorMsg)
-        end
-    end
-
-    EventRegistry:RegisterCallback(eventName, wrappedCallback, owner)
+    -- EventRegistry already isolates each callback (securecallfunction): no wrapper needed.
+    EventRegistry:RegisterCallback(eventName, callback, owner)
 end
 
 private.Core.EventManager.safeUnregisterCallback = function(eventName, owner)

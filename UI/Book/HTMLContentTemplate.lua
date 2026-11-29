@@ -77,18 +77,7 @@ function HTMLContentMixin:ShowError(errorMessage)
         string.format([[<html><body><h1>%s</h1><p>%s</p></body></html>]], Locale["BOOK_ERROR_TITLE"], errorMessage)
 
     if self.ScrollFrame and self.ScrollFrame.HTML then
-        -- SetText can reject malformed markup. Failing here means the error notice itself cannot be
-        -- drawn, which would otherwise leave a blank frame and no clue -- so report rather than
-        -- swallow. geterrorhandler does not route back through this mixin, so there is no cascade.
-        local ok, err =
-            pcall(
-            function()
-                self.ScrollFrame.HTML:SetText(errorHTML)
-            end
-        )
-        if not ok then
-            geterrorhandler()(err)
-        end
+        self.ScrollFrame.HTML:SetText(errorHTML)
 
         self:SetHeight(150)
         self:Show()

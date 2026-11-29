@@ -146,6 +146,12 @@ parts of it agree with each other.
 - Escape closes the window (`UISpecialFrames`). A `UIPanelWindows` area entry is deliberately *not*
   registered: `area="center"` re-anchors on show and this window persists where you put it.
 - The timeline's last unlocalised literal, `"Year " .. year`, is `L["TimelineYearLabel"]`.
+- No `pcall` left in the addon: an error reaches BugSack with its own stack. Where one failure must
+  not stop the rest (ready callbacks, Navigation listeners, StateManager subscribers, the cache warm
+  queue) or must not leave a guard set (tab switch, history replay), the call goes through
+  `securecallfunction`, which reports and returns. `EventManager` no longer wraps `EventRegistry`,
+  which already isolates each callback. A book whose transform raises now shows the error instead of
+  an empty book.
 
 ### Fixes
 - Clicking an empty timeline cell no longer raises a Lua error. When there are fewer periods than the

@@ -47,10 +47,11 @@ branch are recorded at the bottom; everything above is remaining work, in sugges
 ### 3.1 Debug logging helper — **partly done, by a different route**
 - `settingsState.debugMode` and the `StateManager.lua` "detailed error logging" doc comment have both
   been **deleted** rather than implemented, so the dead-config half of this finding is gone.
-- The valuable half — errors no longer silently discarded — was addressed directly. `EventManager`'s
-  per-subscriber `pcall` forwards to `geterrorhandler()` (`Core/Infrastructure/EventManager.lua:344-346`,
-  with two further sites at `:308` and `:330`), and so do the cache warm queue,
-  `Chronicles:ExecuteWhenReady`, and the StateManager subscription replay in `MainFrameUI`.
+- The valuable half — errors no longer silently discarded — was addressed directly, and then the
+  `pcall`s themselves went: errors propagate to BugSack with their stack, and the places that must
+  isolate one failure (cache warm queue, `Chronicles:ExecuteWhenReady`, Navigation listeners,
+  StateManager subscribers and the subscription replay in `MainFrameUI`) use `securecallfunction`.
+  `EventRegistry` already isolates its callbacks, so `EventManager` no longer wraps them.
 - **Still open:** the levelled logger itself. There is no `private.Core.log(level, msg, source)` and no
   gate to turn logging on; decide whether one is still wanted now that every specific leak is plugged.
 

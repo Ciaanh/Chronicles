@@ -74,3 +74,26 @@ T.describe("StateManager.rehydrate", function()
         )
     end)
 end)
+
+T.describe("StateManager subscribers", function()
+    T.it("reports a failing subscriber and still notifies the others", function()
+        local _, SM = buildPrivate({uiState = {settingsCategory = "eventTypes"}})
+        SM.init()
+
+        local key = SM.buildUIStateKey("settingsCategory")
+        local reached, reported = {}, {}
+        SM.subscribe(key, function() reached.first = true end, "first")
+        SM.subscribe(key, function() error("subscriber failed") end, "broken")
+        SM.subscribe(key, function() reached.last = true end, "last")
+
+        local handler = _G.geterrorhandler
+        _G.geterrorhandler = function()
+            return function(err) reported[#reported + 1] = err end
+        end
+        SM.rehydrate(key)
+        _G.geterrorhandler = handler
+
+        assert_.isTrue(reached.first and reached.last, "the other subscribers still run")
+        assert_.equals(#reported, 1, "the failure is reported once")
+    end)
+end)

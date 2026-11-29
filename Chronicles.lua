@@ -98,16 +98,10 @@ local function createLauncher(locale, toggleCallback, tooltipCallback)
     )
 end
 
+-- securecallfunction: a failing callback is reported (BugSack, with its stack) and the
+-- other ready callbacks still run.
 local function runReadyCallback(callback, context)
-    local success, err = pcall(callback)
-    if success then
-        return
-    end
-
-    local handler = geterrorhandler()
-    if handler then
-        handler(string.format("Chronicles:ExecuteWhenReady callback failed [%s]: %s", context or "unknown", err))
-    end
+    securecallfunction(callback)
 end
 
 local function registerSlashCommand(addonInstance)

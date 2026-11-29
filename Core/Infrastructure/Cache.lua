@@ -86,8 +86,6 @@ local Cache = {
     }
 }
 
-Cache._lastWarmError = nil
-
 local WARM_TASK_INTERVAL_DEFAULT = 0.05
 local warmQueue = {}
 local warmTaskInterval = WARM_TASK_INTERVAL_DEFAULT
@@ -99,12 +97,10 @@ local function processWarmQueue()
         return
     end
 
+    -- securecallfunction: a failing task is reported (BugSack, with its stack) and the
+    -- queue goes on.
     local task = table.remove(warmQueue, 1)
-    local ok, err = pcall(task)
-    if not ok then
-        Cache._lastWarmError = err
-        geterrorhandler()(err)
-    end
+    securecallfunction(task)
 
     if #warmQueue > 0 then
         C_Timer.After(warmTaskInterval, processWarmQueue)
@@ -511,7 +507,6 @@ function private.Core.Cache.warmAllCaches(options)
     end
 
     if options.async then
-        Cache._lastWarmError = nil
         enqueueWarmTasks(tasks, options.interval)
     else
         for _, task in ipairs(tasks) do
