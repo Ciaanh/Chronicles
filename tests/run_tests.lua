@@ -18,6 +18,7 @@ dofile(scriptDir .. "wow_stubs.lua")
 
 _G.T = framework
 _G.H = harness
+_G.UI = dofile(scriptDir .. "ui_harness.lua")
 
 -- Specs are listed explicitly so the run order is deterministic and a missing
 -- file is an obvious error rather than a silently skipped test.
@@ -32,7 +33,8 @@ local specs = {
     "VerticalListItem_spec.lua",
     "FrontMatter_spec.lua",
     "HTMLBuilder_spec.lua",
-    "Navigation_spec.lua"
+    "Navigation_spec.lua",
+    "UIIntegration_spec.lua"
 }
 
 for _, spec in ipairs(specs) do

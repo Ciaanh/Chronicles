@@ -47,7 +47,7 @@ function EventListMixin:OnLoad()
 				if newPeriod then
 					self:UpdateFromSelectedPeriod(newPeriod)
 				else
-					self:OnUIRefresh()
+					self:ClearEvents()
 				end
 			end,
 			"EventListMixin"
@@ -67,7 +67,7 @@ function EventListMixin:OnLoad()
 
 		self:HydrateFromState()
 	else
-		self:OnUIRefresh()
+		self:ClearEvents()
 	end
 end
 
@@ -87,7 +87,7 @@ local HEADER_EXTENT = 22
 local function yearHeaderText(year)
 	local HTMLBuilder = private.Core.Utils.HTMLBuilder
 	local text = HTMLBuilder and HTMLBuilder.GetDateRangeText(year, year) or tostring(year)
-	return string.upper(text)
+	return private.Core.Utils.StringUtils.Upper(text)
 end
 
 function EventListMixin:InitializeEventList()
@@ -148,7 +148,29 @@ function EventListMixin:SetEventDataProvider(elements)
 	self.EventScrollList:SetDataProvider(CreateDataProvider(elements or {}), ScrollBoxConstants.DiscardScrollPosition)
 end
 
+local MAX_RETRY_ATTEMPTS = 3
+local RETRY_DELAY_SECONDS = 0.2
+
+--[[
+    Re-list the selected period after a setting changed which events exist
+
+    The period stays selected through a refresh, so its rows have to come back: emptying the rail here
+    left it blank until another period was clicked. The attempt count skips the empty-result retry,
+    which waits for data still loading; here an empty result is the answer (the last enabled event type
+    of the period was just switched off).
+]]
 function EventListMixin:OnUIRefresh()
+	local stateManager = private.Core.StateManager
+	local period = stateManager and stateManager.getState(stateManager.buildUIStateKey("selectedPeriod"))
+
+	if period then
+		self:UpdateFromSelectedPeriod(period, MAX_RETRY_ATTEMPTS)
+	else
+		self:ClearEvents()
+	end
+end
+
+function EventListMixin:ClearEvents()
 	self.periodEvents = {}
 	self.currentPeriod = nil
 	if self.PeriodTitle then
@@ -160,9 +182,6 @@ function EventListMixin:OnUIRefresh()
 	self:SetEventDataProvider({})
 	self:UpdateItemCount(0)
 end
-
-local MAX_RETRY_ATTEMPTS = 3
-local RETRY_DELAY_SECONDS = 0.2
 
 local function scheduleRetry(handler, delay)
 	if not handler then
@@ -218,6 +237,11 @@ function EventListMixin:UpdateFromSelectedPeriod(period, attempt)
 		self.currentPeriod and self.currentPeriod.lower == period.lower and self.currentPeriod.upper == period.upper
 	if not isSamePeriod then
 		self.activeBucket = nil
+		self.activeType = nil
+	end
+	-- A type the period no longer holds has no chip left to click it off with
+	local typeCounts = private.Core.Data.TimelineBusiness.countEventsByType(filteredEvents)
+	if self.activeType and not typeCounts[self.activeType] then
 		self.activeType = nil
 	end
 	self.currentPeriod = period
@@ -714,7 +738,7 @@ end
 
 function EventListMixin:HydrateFromState()
 	if not private.Core.StateManager then
-		self:OnUIRefresh()
+		self:ClearEvents()
 		return
 	end
 
@@ -723,7 +747,7 @@ function EventListMixin:HydrateFromState()
 	if currentPeriod then
 		self:UpdateFromSelectedPeriod(currentPeriod)
 	else
-		self:OnUIRefresh()
+		self:ClearEvents()
 	end
 end
 

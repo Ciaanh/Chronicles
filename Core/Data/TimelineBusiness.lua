@@ -878,6 +878,28 @@ function TimelineBusiness.isEventInBucket(event, bucket, periodLower, periodUppe
 end
 
 --[[
+    Whether a period on the grid is the selected one
+
+    A year search selects a single year (isYearSpecific), which never equals a period's bounds: the
+    period that contains the year is the one to highlight.
+
+    @param period [table|nil] Period drawn in a cell
+    @param selection [table|nil] The ui.selectedPeriod state
+    @return [boolean]
+]]
+function TimelineBusiness.isPeriodSelected(period, selection)
+    if not period or not selection or not selection.lower or not selection.upper then
+        return false
+    end
+
+    if selection.isYearSpecific then
+        return selection.lower >= period.lower and selection.upper <= period.upper
+    end
+
+    return selection.lower == period.lower and selection.upper == period.upper
+end
+
+--[[
     Count events per event type
 
     @param events [table] Sequential array of event records

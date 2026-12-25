@@ -26,7 +26,7 @@ Chronicles is a comprehensive World of Warcraft addon that provides an interacti
 ### Advanced Features
 
 1. **Custom Data Support**: Plugin-compatible architecture for custom events, characters, and factions
-2. **Localization Ready**: Full localization support with comprehensive string externalization
+2. **Localization Ready**: Interface in English and French; every string is externalized for further languages (the chronicle itself is in English)
 
 ## Technical Architecture
 

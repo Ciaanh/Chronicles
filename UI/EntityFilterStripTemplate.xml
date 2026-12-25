@@ -20,7 +20,7 @@
             </Layer>
             <Layer level="ARTWORK" textureSubLevel="1">
                 <Texture parentKey="SelectedGlow" file="Interface\AddOns\Chronicles\Art\plate"
-                         alphaMode="ADD" alpha="0.45" setAllPoints="true" hidden="true"/>
+                         alphaMode="ADD" alpha="0.8" setAllPoints="true" hidden="true"/>
             </Layer>
         </Layers>
         <ButtonText parentKey="Text" justifyH="CENTER">
@@ -37,16 +37,16 @@
         </Scripts>
     </Button>
 
-    <!-- A value chip: one distinct allegiance or race present in the rail's entries -->
+    <!-- A value chip: "All", a collection, or an allegiance or race present in the rail's entries -->
     <Button name="EntityFilterChipTemplate" mixin="EntityFilterChipMixin" virtual="true">
-        <Size x="120" y="25"/>
+        <Size x="120" y="25"/> <!-- the width is set per chip, from its text -->
         <Layers>
             <Layer level="BACKGROUND">
                 <Texture parentKey="Background" file="Interface\AddOns\Chronicles\Art\plate" setAllPoints="true"/>
             </Layer>
             <Layer level="ARTWORK" textureSubLevel="1">
                 <Texture parentKey="SelectedGlow" file="Interface\AddOns\Chronicles\Art\plate"
-                         alphaMode="ADD" alpha="0.45" setAllPoints="true" hidden="true"/>
+                         alphaMode="ADD" alpha="0.8" setAllPoints="true" hidden="true"/>
             </Layer>
         </Layers>
         <ButtonText parentKey="Text" justifyH="CENTER">
@@ -98,7 +98,7 @@
                 </Anchors>
             </Frame>
             <Frame parentKey="ChipRow">
-                <Size y="25"/>
+                <Size y="87"/> <!-- three lines of 25 with 6 between them -->
                 <Anchors>
                     <Anchor point="TOPLEFT" relativeKey="$parent.LetterRow" relativePoint="BOTTOMLEFT" x="0" y="-12"/>
                     <Anchor point="TOPRIGHT" relativeKey="$parent.LetterRow" relativePoint="BOTTOMRIGHT" x="0" y="-12"/>

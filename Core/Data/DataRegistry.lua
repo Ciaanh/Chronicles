@@ -21,6 +21,18 @@ end
 private.Core.Data.DataRegistry = {}
 local DataRegistry = private.Core.Data.DataRegistry
 
+-- Collection names in the order they were first registered. The databases are keyed by name and pairs()
+-- has no order, so without this the Settings page listed the expansions in a different order each session.
+local registrationOrder = {}
+local isRegistered = {}
+
+local function noteRegistration(collectionName)
+    if not isRegistered[collectionName] then
+        isRegistered[collectionName] = true
+        table.insert(registrationOrder, collectionName)
+    end
+end
+
 -- -------------------------
 -- Database Registration Operations
 -- -------------------------
@@ -74,6 +86,7 @@ function DataRegistry.registerEventDB(collectionName, db)
         name = collectionName
     }
 
+    noteRegistration(collectionName)
     private.Core.Cache.invalidateForDataChange("events")
 
     return true
@@ -124,6 +137,7 @@ function DataRegistry.registerFactionDB(collectionName, db)
         name = collectionName
     }
 
+    noteRegistration(collectionName)
     private.Core.Cache.invalidateForDataChange("factions")
 
     return true
@@ -175,6 +189,7 @@ function DataRegistry.registerCharacterDB(collectionName, db)
         name = collectionName
     }
 
+    noteRegistration(collectionName)
     private.Core.Cache.invalidateForDataChange("characters")
 
     return true
@@ -214,13 +229,7 @@ end
 -- -------------------------
 
 --[[
-    Helper function to check if a value exists in a lookup table
-    @param value [string] Value to search for
-    @param lookUpTable [table] Table to search in
-    @return [boolean] True if value exists in table
-]]
---[[
-    Get a list of all registered collections with their status
+    Get a list of all registered collections with their status, in registration order
     @return [table] Array of collection information objects
 ]]
 function DataRegistry.getCollectionsNames()
@@ -228,50 +237,19 @@ function DataRegistry.getCollectionsNames()
     if not chronicles or not chronicles.Data then
         return {}
     end
-    local dataGroups = {}
-    local seen = {}
 
-    local function appendCollection(collectionKey, group)
-        if not collectionKey or type(collectionKey) ~= "string" or collectionKey == "" then
-            return
-        end
-
-        if seen[collectionKey] then
-            return
-        end
-
-        local stateKey = private.Core.StateManager.buildCollectionKey(collectionKey)
+    local collections = {}
+    for _, collectionName in ipairs(registrationOrder) do
+        local stateKey = private.Core.StateManager.buildCollectionKey(collectionName)
         local isActive = private.Core.StateManager.getState(stateKey)
         if isActive == nil then
             isActive = true
         end
 
-        local name = group and group.name or collectionKey
-
-        table.insert(
-            dataGroups,
-            {
-                name = name,
-                isActive = isActive
-            }
-        )
-
-        seen[collectionKey] = true
+        table.insert(collections, {name = collectionName, isActive = isActive})
     end
 
-    for collectionName, group in pairs(chronicles.Data.Events) do
-        appendCollection(collectionName, group)
-    end
-
-    for collectionName, group in pairs(chronicles.Data.Factions) do
-        appendCollection(collectionName, group)
-    end
-
-    for collectionName, group in pairs(chronicles.Data.Characters) do
-        appendCollection(collectionName, group)
-    end
-
-    return dataGroups
+    return collections
 end
 
 -- -------------------------

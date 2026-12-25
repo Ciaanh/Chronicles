@@ -360,3 +360,18 @@ T.describe("TimelineBusiness bucket clamping", function()
         assert_.isFalse(TB.isEventInBucket({}, buckets[1], 0, 9))
     end)
 end)
+
+T.describe("TimelineBusiness.isPeriodSelected", function()
+    T.it("matches a period on its bounds, and a searched year on the period holding it", function()
+        local _, TB = buildPrivate({})
+        local isSelected = TB.isPeriodSelected
+        local period = {lower = 0, upper = 9}
+
+        assert_.isTrue(isSelected(period, {lower = 0, upper = 9}))
+        assert_.isFalse(isSelected(period, {lower = 5, upper = 5}))
+        assert_.isTrue(isSelected(period, {lower = 5, upper = 5, isYearSpecific = true}))
+        assert_.isFalse(isSelected(period, {lower = 10, upper = 10, isYearSpecific = true}))
+        assert_.isFalse(isSelected(nil, {lower = 0, upper = 9}))
+        assert_.isFalse(isSelected(period, nil))
+    end)
+end)

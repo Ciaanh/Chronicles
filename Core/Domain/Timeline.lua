@@ -383,5 +383,8 @@ function private.Core.Timeline.NavigateToYear(year)
         )
     end
 
+    -- After the selection, so the period that holds the year is drawn highlighted
+    private.Core.Timeline.DisplayTimelineWindow()
+
     return true
 end
