@@ -33,7 +33,7 @@ Complex UI Event Flow Patterns:
 UI Architecture Patterns:
 - ConfiguredCategories: Hierarchical menu structure
 - Dynamic button generation for categories and subcategories
-- Tab-based content switching with lazy loading
+- Tab-based content switching; pages are filled each time the panel opens
 - Event-driven state synchronization
 
 Key Settings Categories:
@@ -138,20 +138,27 @@ function SettingsMixin:OnLoad()
         )
     end
 
-    self:UpdateTabs()
-    if self.TabUI.currentTab then
-        local currentTab = self.TabUI.Tabs[self.TabUI.currentTab]
-        if currentTab and currentTab.Load and currentTab.TabFrame then
-            currentTab.Load(self, currentTab.TabFrame)
-            currentTab.IsLoaded = true
-
-            currentTab.TabFrame:Show()
-            self:UpdateCategoryButtonSelection()
-        end
-    end
+    -- The first category; the saved one replaces it once SavedVariables are read (the subscription
+    -- above). The pages themselves are filled in OnShow.
+    self:OnSettingsTabSelected(self.TabUI.currentTab)
 
     self:InitializeLocalizedText()
     self:AnchorStatusToContentColumn()
+end
+
+--[[
+    Fill the pages each time the panel opens
+
+    Not in OnLoad: the frame is created while the addon's files load, before SavedVariables are read and
+    before any collection is registered. Checkboxes built there were all ticked whatever was saved, and
+    carried no event count. Rebuilding on show also lists a plugin registered after login.
+]]
+function SettingsMixin:OnShow()
+    for _, tab in pairs(self.TabUI.Tabs) do
+        if tab.Load then
+            tab.Load(self, tab.TabFrame)
+        end
+    end
 end
 
 --[[
@@ -220,16 +227,6 @@ function SettingsMixin:InitializeLocalizedText()
     end
 end
 
-function SettingsMixin:UpdateTabs()
-    local currentTab = self.TabUI.currentTab
-    if not currentTab then
-        for key, _ in pairs(self.TabUI.Tabs) do
-            self:OnSettingsTabSelected(key)
-            break
-        end
-    end
-end
-
 function SettingsMixin:UpdateCategoryButtonSelection()
     local currentTab = self.TabUI.currentTab
     if not currentTab then
@@ -261,31 +258,20 @@ function SettingsMixin:OnSettingsTabSelected(tabNameOrData)
         return
     end
 
-    self.TabUI.currentTab = tabName
-    for key, tab in pairs(self.TabUI.Tabs or {}) do
-        if tab.TabFrame then
-            if type(tab.Load) == "function" and not tab.IsLoaded then
-                tab.Load(self, tab.TabFrame)
-                tab.IsLoaded = true
-            end
-
-            local isSelected = (key == tabName)
-            if type(tab.TabFrame.SetShown) == "function" then
-                tab.TabFrame:SetShown(isSelected)
-            end
-
-            if isSelected then
-                local scrollFrame = tab.TabFrame.ScrollFrame
-                local content = scrollFrame and scrollFrame.Content
-                if content and content.checkboxes and #content.checkboxes > 0 then
-                    local totalHeight = SettingsMixin.ComputeCheckboxContentHeight(#content.checkboxes)
-                    if type(content.SetSize) == "function" and type(scrollFrame.GetWidth) == "function" then
-                        content:SetSize(scrollFrame:GetWidth() - 20, totalHeight)
-                    end
-                end
-            end
-        end
+    -- A saved category that no longer exists keeps the current one, instead of hiding every page
+    local tabs = self.TabUI.Tabs or {}
+    if not tabs[tabName] then
+        return
     end
+
+    self.TabUI.currentTab = tabName
+    for key, tab in pairs(tabs) do
+        tab.TabFrame:SetShown(key == tabName)
+    end
+
+    -- Here rather than in the button's OnClick alone: the saved category is restored through state, with
+    -- no click
+    self:UpdateCategoryButtonSelection()
 end
 
 function SettingsMixin:GetVisibleCategories(categories)
@@ -511,98 +497,56 @@ function SettingsMixin:OnSettingsCollectionChecked(eventData)
     self:ReportTimelineEmptiness()
 end
 
-function SettingsMixin:LoadEventTypes(frame)
-    local scrollFrame = frame.ScrollFrame
-    if not scrollFrame then
-        return
-    end
+--[[
+    Fill a settings page with one checkbox per entry
 
-    local content = scrollFrame.Content
+    Containers are pooled on the scroll child: the pages are rebuilt every time the panel opens, and
+    frames are never freed, so creating a set per rebuild would leak one per opening.
+
+    @param frame [table] The settings page
+    @param entries [table] Sequential array of {key, text, checked}
+    @param onToggle [function] Called with (key, isActive) when the reader clicks a checkbox
+]]
+local function populateCheckboxPage(frame, entries, onToggle)
+    local scrollFrame = frame and frame.ScrollFrame
+    local content = scrollFrame and scrollFrame.Content
     if not content then
         return
     end
+
     content.checkboxes = content.checkboxes or {}
 
-    -- Use UIUtils for cleanup
-    local UIUtils = private.Core.Utils.UIUtils
-    if UIUtils then
-        UIUtils.CleanupElementArray(content.checkboxes)
-    else
-        -- Fallback cleanup
-        for i = #content.checkboxes, 1, -1 do
-            if content.checkboxes[i] then
-                content.checkboxes[i]:Hide()
-                content.checkboxes[i]:SetParent(nil)
-            end
-        end
-        content.checkboxes = {}
-    end
-    if not private.constants or not private.constants.eventType then
-        return
-    end
+    for index, entry in ipairs(entries) do
+        local container = content.checkboxes[index]
+        if not container then
+            container = CreateFrame("Frame", nil, content)
+            container:SetSize(CHECKBOX_COLUMN_PITCH - 20, 28)
 
-    -- Counted once per load, not per toggle: the same data the toggle handler goes on to invalidate
-    local eventCounts = self:CountEventsByType()
-
-    for eventTypeId, eventTypeName in ipairs(private.constants.eventType) do
-        local text = Locale[eventTypeName]
-        local affected = eventCounts[eventTypeId]
-        if affected then
-            text = string.format(Locale["SettingsEventTypeCount"], text, affected)
+            local checkbox = CreateFrame("CheckButton", nil, container, "ChroniclesSettingsCheckboxTemplate")
+            checkbox:SetPoint("LEFT", 10, 0)
+            checkbox:SetScript(
+                "OnClick",
+                function(self)
+                    self.onToggle(self.entryKey, self:GetChecked())
+                end
+            )
+            container.Checkbox = checkbox
+            content.checkboxes[index] = container
         end
 
-        local checkboxContainer = CreateFrame("Frame", nil, content)
-        checkboxContainer:SetSize(CHECKBOX_COLUMN_PITCH - 20, 28)
+        local checkbox = container.Checkbox
+        checkbox.entryKey = entry.key
+        checkbox.onToggle = onToggle
+        checkbox.Text:SetText(entry.text)
+        checkbox:SetChecked(entry.checked)
 
-        local newCheckbox = CreateFrame("CheckButton", nil, checkboxContainer, "ChroniclesSettingsCheckboxTemplate")
-        newCheckbox:SetPoint("LEFT", 10, 0)
-        newCheckbox.Text:SetText(text)
-        newCheckbox.eventTypeId = eventTypeId
-        newCheckbox.eventTypeName = eventTypeName
-
-        local currentStatus = Chronicles.Data:GetEventTypeStatus(eventTypeId)
-
-        newCheckbox:SetChecked(currentStatus)
-
-        checkboxContainer:SetScript(
-            "OnEnter",
-            function(self)
-                newCheckbox:LockHighlight()
-            end
-        )
-        checkboxContainer:SetScript(
-            "OnLeave",
-            function(self)
-                newCheckbox:UnlockHighlight()
-            end
-        )
-        newCheckbox:SetScript(
-            "OnClick",
-            function(self)
-                local eventData = {
-                    eventTypeId = self.eventTypeId,
-                    isActive = self:GetChecked()
-                }
-                private.Core.triggerEvent(
-                    private.constants.events.SettingsEventTypeChecked,
-                    eventData,
-                    "Settings:EventTypeCheckbox"
-                )
-            end
-        )
-
-        table.insert(content.checkboxes, checkboxContainer)
-        placeCheckboxContainer(content, checkboxContainer, #content.checkboxes)
-        checkboxContainer:Show()
+        placeCheckboxContainer(content, container, index)
+        container:Show()
     end
+    private.Core.Utils.UIUtils.ReleaseFramesAbove(content.checkboxes, #entries)
 
-    local totalHeight = SettingsMixin.ComputeCheckboxContentHeight(#content.checkboxes)
-    content:SetSize(scrollFrame:GetWidth() - 20, totalHeight)
-    updateColumnDivider(frame, #content.checkboxes)
-
-    if type(self.UpdateScrollIndicators) == "function" then
-        self:UpdateScrollIndicators(scrollFrame)
-    end
+    content:SetSize(scrollFrame:GetWidth() - 20, SettingsMixin.ComputeCheckboxContentHeight(#entries))
+    updateColumnDivider(frame, #entries)
 
     -- Reset the view to the top. The bar here is the modern ScrollBox-style scroll bar created by
     -- ScrollFrameMixin (driven by SetScrollPercentage and the OnScrollRangeChanged callback), not an
@@ -617,73 +561,61 @@ function SettingsMixin:LoadEventTypes(frame)
     scrollFrame:Show()
 end
 
-function SettingsMixin:LoadCollections(frame)
-    local scrollFrame = frame.ScrollFrame
-    if not scrollFrame then
-        return
-    end
+function SettingsMixin:LoadEventTypes(frame)
+    -- Counted once per load, not per toggle: the same data the toggle handler goes on to invalidate
+    local eventCounts = self:CountEventsByType()
 
-    local content = scrollFrame.Content
-    if not content then
-        return
-    end
-    content.checkboxes = content.checkboxes or {}
-
-    -- Use UIUtils for cleanup
-    local UIUtils = private.Core.Utils.UIUtils
-    if UIUtils then
-        UIUtils.CleanupElementArray(content.checkboxes)
-    else
-        -- Fallback cleanup
-        for i = #content.checkboxes, 1, -1 do
-            if content.checkboxes[i] then
-                content.checkboxes[i]:Hide()
-                content.checkboxes[i]:SetParent(nil)
-            end
+    local entries = {}
+    for eventTypeId, eventTypeName in ipairs(private.constants.eventType or {}) do
+        local text = Locale[eventTypeName]
+        local affected = eventCounts[eventTypeId]
+        if affected then
+            text = string.format(Locale["SettingsEventTypeCount"], text, affected)
         end
-        content.checkboxes = {}
-    end
 
-    local collections = private.Core.Cache.getCollectionsNames()
-    for _, collection in ipairs(collections) do
-        local collectionName = collection.name
-        local text = Locale[collectionName] or collectionName
-        local checkboxContainer = CreateFrame("Frame", nil, content)
-        checkboxContainer:SetSize(CHECKBOX_COLUMN_PITCH - 20, 28)
-
-        local newCheckbox = CreateFrame("CheckButton", nil, checkboxContainer, "ChroniclesSettingsCheckboxTemplate")
-        newCheckbox:SetPoint("LEFT", 10, 0)
-        newCheckbox.Text:SetText(text)
-        newCheckbox.collectionName = collectionName
-
-        newCheckbox:SetChecked(Chronicles.Data:GetCollectionStatus(collectionName))
-        newCheckbox:SetScript(
-            "OnClick",
-            function(self)
-                local eventData = {
-                    collectionName = self.collectionName,
-                    isActive = self:GetChecked()
-                }
-
-                private.Core.triggerEvent(
-                    private.constants.events.SettingsCollectionChecked,
-                    eventData,
-                    "Settings:CollectionCheckbox"
-                )
-            end
+        table.insert(
+            entries,
+            {key = eventTypeId, text = text, checked = Chronicles.Data:GetEventTypeStatus(eventTypeId)}
         )
-
-        table.insert(content.checkboxes, checkboxContainer)
-        placeCheckboxContainer(content, checkboxContainer, #content.checkboxes)
-        checkboxContainer:Show()
     end
 
-    local totalHeight = SettingsMixin.ComputeCheckboxContentHeight(#content.checkboxes)
-    content:SetSize(scrollFrame:GetWidth() - 20, totalHeight)
-    updateColumnDivider(frame, #content.checkboxes)
+    populateCheckboxPage(
+        frame,
+        entries,
+        function(eventTypeId, isActive)
+            private.Core.triggerEvent(
+                private.constants.events.SettingsEventTypeChecked,
+                {eventTypeId = eventTypeId, isActive = isActive},
+                "Settings:EventTypeCheckbox"
+            )
+        end
+    )
+end
 
-    content:Show()
-    scrollFrame:Show()
+function SettingsMixin:LoadCollections(frame)
+    local entries = {}
+    for _, collection in ipairs(private.Core.Cache.getCollectionsNames()) do
+        table.insert(
+            entries,
+            {
+                key = collection.name,
+                text = Locale[collection.name] or collection.name,
+                checked = Chronicles.Data:GetCollectionStatus(collection.name)
+            }
+        )
+    end
+
+    populateCheckboxPage(
+        frame,
+        entries,
+        function(collectionName, isActive)
+            private.Core.triggerEvent(
+                private.constants.events.SettingsCollectionChecked,
+                {collectionName = collectionName, isActive = isActive},
+                "Settings:CollectionCheckbox"
+            )
+        end
+    )
 end
 
 CategoryButtonMixin = {}
@@ -749,27 +681,7 @@ function CategoryButtonMixin:OnClick()
                 "Settings tab selected from category button"
             )
         end
-
-        -- Update visual selection state for all category buttons
-        self:UpdateCategorySelection()
     end
-end
-
-function CategoryButtonMixin:UpdateCategorySelection()
-    local settingsFrame = self:GetParent():GetParent()
-    if not settingsFrame or not settingsFrame.Buttons then
-        return
-    end
-
-    -- Clear selection from all buttons
-    for _, button in pairs(settingsFrame.Buttons) do
-        if button.SetSelected then
-            button:SetSelected(false)
-        end
-    end
-
-    -- Set this button as selected
-    self:SetSelected(true)
 end
 
 function CategoryButtonMixin:SetData(category, index)

@@ -55,21 +55,15 @@ local Spacing = private.Core.Utils.Spacing
 --[[
     Toggle the main Chronicles interface window
     
-    Handles showing/hiding the main UI panel with proper WoW UI integration.
-    Uses WoW's ShowUIPanel/HideUIPanel for proper panel management and
-    integration with the game's UI system.
+    Show and Hide rather than ShowUIPanel/HideUIPanel: those refuse to run for addon code in combat
+    (CheckProtectedFunctionsAllowed), and for a frame with no UIPanelWindows entry, which this one
+    deliberately has not (see RegisterForEscape), they do nothing more than Show and Hide.
     
     @example
         Chronicles.UI.DisplayWindow() -- Toggles window visibility
 ]]
 function Chronicles.UI.DisplayWindow()
-	local alreadyShowing = MainFrameUI:IsShown()
-
-	if alreadyShowing then
-		HideUIPanel(MainFrameUI)
-	else
-		ShowUIPanel(MainFrameUI)
-	end
+	MainFrameUI:SetShown(not MainFrameUI:IsShown())
 end
 
 -- -------------------------
@@ -178,6 +172,27 @@ function MainFrameUIMixin:OnLoad()
 	end
 
 	self:RegisterForEscape()
+
+	-- UIPanelCloseButton closes through HideUIPanel, which is refused in combat
+	self.CloseButton:SetScript(
+		"OnClick",
+		function()
+			self:Hide()
+		end
+	)
+
+	-- The room available changes with the resolution and the UI scale
+	self:RegisterEvent("UI_SCALE_CHANGED")
+	self:RegisterEvent("DISPLAY_SIZE_CHANGED")
+	self:SetScript(
+		"OnEvent",
+		function()
+			if self:IsShown() then
+				self:FitToScreen()
+				self:RestoreFramePosition()
+			end
+		end
+	)
 
 	self:InitializeNavigationBar()
 	self:DockRailSearches()
@@ -391,6 +406,34 @@ function MainFrameUIMixin:RegisterForEscape()
 end
 
 -- =============================================================================================
+-- FITTING THE SCREEN
+-- =============================================================================================
+
+-- Kept clear around the window, both sides together
+local SCREEN_MARGIN = 20
+
+--[[
+    The scale at which a window fits its parent, never above 1
+
+    Same rule as Blizzard's FrameUtil.UpdateScaleForFitSpecific.
+
+    @return [number]
+]]
+function MainFrameUIMixin.ComputeFitScale(parentWidth, parentHeight, width, height)
+	return math.min(1, parentWidth / (width + SCREEN_MARGIN), parentHeight / (height + SCREEN_MARGIN))
+end
+
+--[[
+    Shrink the window when the screen is smaller than it
+
+    The layout is a fixed 1525 x 875. UIParent is about 1365 wide on a 16:9 screen at UI scale 1, and
+    1024 on a 4:3 one, so the window ran off both sides with its close button out of reach.
+]]
+function MainFrameUIMixin:FitToScreen()
+	self:SetScale(self.ComputeFitScale(UIParent:GetWidth(), UIParent:GetHeight(), self:GetWidth(), self:GetHeight()))
+end
+
+-- =============================================================================================
 -- WINDOW DRAGGING AND POSITION PERSISTENCE
 -- =============================================================================================
 -- The panel has no title bar (DialogBorderNoCenterTemplate draws no center), so DragStrip is an
@@ -422,6 +465,8 @@ end
 
     relativePoint is stored alongside point because StartMoving rewrites the frame's anchor to
     whatever corner it settled on; restoring against the wrong relative point misplaces the panel.
+    The scale is stored because offsets are in the frame's own units: the same spot has other offsets
+    once FitToScreen has picked another scale.
 ]]
 function MainFrameUIMixin:SaveFramePosition()
 	local positionKey = getWindowPositionKey()
@@ -436,7 +481,7 @@ function MainFrameUIMixin:SaveFramePosition()
 
 	private.Core.StateManager.setState(
 		positionKey,
-		{point = point, relativePoint = relativePoint, x = xOffset, y = yOffset},
+		{point = point, relativePoint = relativePoint, x = xOffset, y = yOffset, scale = self:GetScale()},
 		"Main frame moved"
 	)
 end
@@ -456,7 +501,15 @@ function MainFrameUIMixin:RestoreFramePosition()
 	end
 
 	self:ClearAllPoints()
-	self:SetPoint(position.point, UIParent, position.relativePoint or position.point, position.x or 0, position.y or 0)
+	-- Positions saved before the window could scale carry none: they were at 1
+	local ratio = (position.scale or 1) / self:GetScale()
+	self:SetPoint(
+		position.point,
+		UIParent,
+		position.relativePoint or position.point,
+		(position.x or 0) * ratio,
+		(position.y or 0) * ratio
+	)
 end
 
 --[[
@@ -471,6 +524,7 @@ end
     3. Play appropriate UI sound for user feedback
 ]]
 function MainFrameUIMixin:OnShow()
+	self:FitToScreen()
 	self:RestoreFramePosition()
 	self.TabUI:UpdateTabs() -- Update state instead of triggering event - provides single source of truth
 	self:SetupStateSubscriptions()
@@ -527,11 +581,13 @@ local function formatEmptyBookFrontMatter(entityCount)
 
 	local collections = private.Core.Cache and private.Core.Cache.getCollectionsNames()
 	if type(collections) == "table" and #collections > 0 then
-		table.insert(parts, string.format(Locale["BOOK_EMPTY_COLLECTIONS"], #collections))
+		local formatKey = #collections == 1 and "BOOK_EMPTY_COLLECTIONS_ONE" or "BOOK_EMPTY_COLLECTIONS"
+		table.insert(parts, string.format(Locale[formatKey], #collections))
 	end
 
 	if type(entityCount) == "number" and entityCount > 0 then
-		table.insert(parts, string.format(Locale["BOOK_EMPTY_ENTITIES"], entityCount))
+		local formatKey = entityCount == 1 and "BOOK_EMPTY_ENTITIES_ONE" or "BOOK_EMPTY_ENTITIES"
+		table.insert(parts, string.format(Locale[formatKey], entityCount))
 	end
 
 	if #parts == 0 then
@@ -723,11 +779,11 @@ function TabUIMixin:OnLoad()
 	self:SetTabSystem(self.TabSystem)
 	self:MoveTabSystemToDragStrip()
 
-	self.EventsTabID = self:AddNamedTab("Events", self.Events)
-	self.CharactersTabID = self:AddNamedTab("Characters", self.Characters)
-	self.FactionsTabID = self:AddNamedTab("Factions", self.Factions)
+	self.EventsTabID = self:AddNamedTab(Locale["TabEvents"], self.Events)
+	self.CharactersTabID = self:AddNamedTab(Locale["TabCharacters"], self.Characters)
+	self.FactionsTabID = self:AddNamedTab(Locale["TabFactions"], self.Factions)
 
-	self.SettingsTabID = self:AddNamedTab("Settings", self.Settings)
+	self.SettingsTabID = self:AddNamedTab(Locale["Settings"], self.Settings)
 
 	self.frameTabsToTabID = {
 		[TabUIMixin.FrameTabs.Events] = self.EventsTabID,
@@ -759,7 +815,7 @@ function TabUIMixin:MoveTabSystemToDragStrip()
 
 	-- After the window's name when there is one
 	if dragStrip.Brand then
-		dragStrip.Brand:SetText(string.upper(Locale["Chronicles"] == true and "Chronicles" or Locale["Chronicles"]))
+		dragStrip.Brand:SetText(private.Core.Utils.StringUtils.Upper(Locale["Chronicles"]))
 		self.TabSystem:SetPoint("LEFT", dragStrip.Brand, "RIGHT", Spacing.lg, 0)
 	else
 		self.TabSystem:SetPoint("LEFT", dragStrip, "LEFT", Spacing.md, 0)

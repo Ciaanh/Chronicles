@@ -116,9 +116,19 @@ local processedPlugins = {}
 function Chronicles.Data:LoadPluginManifests()
     if not _G.ChroniclesPlugins then return false end
 
+    -- In name order: pairs() has none, and the registration order is the order Settings lists
+    local pluginNames = {}
+    for pluginName in pairs(_G.ChroniclesPlugins) do
+        if type(pluginName) == "string" then
+            table.insert(pluginNames, pluginName)
+        end
+    end
+    table.sort(pluginNames)
+
     local registered = false
-    for pluginName, manifest in pairs(_G.ChroniclesPlugins) do
-        if type(pluginName) == "string" and not processedPlugins[pluginName] and type(manifest) == "table" then
+    for _, pluginName in ipairs(pluginNames) do
+        local manifest = _G.ChroniclesPlugins[pluginName]
+        if not processedPlugins[pluginName] and type(manifest) == "table" then
             local hasNameConflict = (self.Events[pluginName] ~= nil) or (self.Factions[pluginName] ~= nil) or
                 (self.Characters[pluginName] ~= nil)
             if hasNameConflict then

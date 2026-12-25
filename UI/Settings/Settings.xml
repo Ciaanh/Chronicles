@@ -29,11 +29,11 @@
         Bookmark-content stretched to the row's right edge. It replaces four auction-house nav-button
         atlases, which were the last thing in the addon still borrowing the auction house's furniture.
 
-        Same 88 height and same SelectedGlow idiom as the content rails, so the whole window has one
+        Same 64 height and same SelectedGlow idiom as the content rails, so the whole window has one
         vocabulary for "this is the thing you are looking at" rather than one per panel.
     -->
     <Button name="CategoryButtonTemplate" parentArray="Buttons" inherits="TruncatedTooltipScriptTemplate" virtual="true" mixin="CategoryButtonMixin">
-        <Size x="292" y="88"/>
+        <Size x="292" y="64"/>
         <Layers>
             <Layer level="BACKGROUND">
                 <Texture parentKey="Side" file="Interface\AddOns\Chronicles\Art\Bookmark-side">
@@ -294,6 +294,7 @@
         </Frames>
         <Scripts>
             <OnLoad method="OnLoad"/>
+            <OnShow method="OnShow"/>
         </Scripts>
     </Frame>
 

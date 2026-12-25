@@ -5,7 +5,7 @@ plain Lua 5.1 interpreter — no WoW client required — so they can run locally
 and in CI. LuaJIT 2.1 implements the same 5.1 language and runs the suite
 unchanged.
 
-133 specs as of v2.3.0. Some of them cover UI mixins rather than pure logic:
+193 specs as of v2.3.0. Some of them cover UI mixins rather than pure logic:
 `VerticalListItem_spec` exercises the shared rail row's `Init` and `OnClick`,
 because both fail *silently* when their data shape drifts (a row renders blank,
 or a click writes a selection no book consumer reads). Anything that is pure
@@ -43,6 +43,10 @@ the WoW client provides. The harness reproduces that:
   load time or in a tested code path (`CreateFrame`, `strsplit`, `C_Timer`,
   `geterrorhandler`). Only what the tested modules reference is stubbed — this
   is not a full WoW API.
+- **`ui_harness.lua`** — `UI.login(options)` loads every file `Chronicles.xml` lists
+  against a mock widget API, in an environment of its own, then replays a login with
+  the given SavedVariables. For behaviour that only shows with the parts wired
+  together. It draws nothing: layout and art still have to be checked in game.
 - **`framework.lua`** — a tiny describe/it framework with a handful of
   assertions and a reporter that sets the exit code.
 - **`run_tests.lua`** — wires the above together and runs every spec in
@@ -50,7 +54,7 @@ the WoW client provides. The harness reproduces that:
 
 ## Coverage
 
-Six specs, run in the order listed in `run_tests.lua`:
+The main ones (`run_tests.lua` lists them all, in order):
 
 - `TableUtils` — `Set`, `Length`, `DeepCopy`, `Merge`, `Filter`: main paths plus
   nil/empty edges and copy-vs-alias guarantees.
@@ -67,6 +71,9 @@ Six specs, run in the order listed in `run_tests.lua`:
   keys, and the no-re-persist guarantee.
 - `EventManager` — `Validator` required-field enforcement, including dynamic
   indexed timeline label events.
+- `UIIntegration` — the window's parts together on the shipped data: year
+  navigation, the event rail after a settings change, the Settings panel after
+  login, the filter strip, the window's scale and position, and the frFR keys.
 
 ## Adding a spec
 

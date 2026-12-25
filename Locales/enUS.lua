@@ -6,17 +6,20 @@ if L then
     L["Description"] = "Display Azeroth history as a timeline"
     L["Icon tooltip"] = "Click to show the timeline."
     L["CurrentYear"] = "Current year is "
-    L["years"] = " years"
     L["AfterDP"] = " after the Dark Portal"
 
     -- Date Search Localization
     L["Enter year..."] = "Enter year..."
     L["Go"] = "Go"
-    L["Invalid year format. Please enter a number (e.g., -10000, 25, 2024)"] =
-        "Invalid year format. Please enter a number (e.g., -10000, 25, 2024)"
-    L["Year must be between %d and %d"] = "Year must be between %d and %d"
-    L["Found %d events for year %d"] = "Found %d events for year %d"
-    L["No events found for year %d"] = "No events found for year %d"
+    -- Shown on one short line right of "Go to year"
+    L["TimelineYearInvalid"] = "Enter a whole number"
+    L["TimelineYearOutOfRange"] = "%d to %d only"
+    L["TimelineYearEmpty"] = "No events that year"
+
+    -- Main tabs ("Settings" is further down)
+    L["TabEvents"] = "Events"
+    L["TabCharacters"] = "Characters"
+    L["TabFactions"] = "Factions"
 
     -- Navigator (the column above the event rail)
     L["TimelineGoToYear"] = "Go to year"
@@ -37,7 +40,7 @@ if L then
     L["EventListTypeChip"] = "%s %d"
     L["EventListBucketYear"] = "Year %d"
     L["EventListBucketYears"] = "Years %d to %d"
-    L["EventListBucketCount"] = "%d events"
+    L["EventListBucketCount"] = "%d |4event:events;"
 
     L["Mythos"] = "Mythos"
     L["Futur"] = "Futur"
@@ -73,7 +76,6 @@ if L then
     L["other"] = "Other"
 
     -- Settings UI strings
-    L["Configuration"] = "Configuration"
     L["Settings"] = "Settings"
     L["Event types"] = "Event types"
     L["Collections"] = "Collections"
@@ -83,8 +85,8 @@ if L then
     -- Settings feedback. The Settings landing page and its overview, tips and version blocks are gone:
     -- "Settings" is the panel's header now rather than a category, so the only two categories are the
     -- two that configure something.
-    L["SettingsEventTypeCount"] = "%s — %d events"
-    L["SettingsTimelineNowEmpty"] = "No events left on the current timeline page."
+    L["SettingsEventTypeCount"] = "%s — %d |4event:events;"
+    L["SettingsTimelineNowEmpty"] = "No events left on the timeline."
 
     -- Search functionality
     L["SearchPlaceholder"] = "Search..."
@@ -93,16 +95,17 @@ if L then
     -- Scoped to the selected period, which is why it does not say "Search Events"
     L["SearchEventsPlaceholder"] = "Search this period..."
 
-    -- Vertical list count labels. Pluralisation is not modelled: every collection large enough to
-    -- reach a rail has more than one entry.
-    L["ListCountItems"] = "%d items"
-    L["ListCountCharacters"] = "%d Characters"
-    L["ListCountFactions"] = "%d Factions"
-    L["ListCountEvents"] = "%d Events"
+    -- Vertical list count labels. "|4one:many;" is the client's own number grammar, resolved by the font
+    -- string from the number before it, in each language's rules. Book pages do not use it: their counts
+    -- have a separate _ONE key.
+    L["ListCountItems"] = "%d |4item:items;"
+    L["ListCountCharacters"] = "%d |4character:characters;"
+    L["ListCountFactions"] = "%d |4faction:factions;"
+    L["ListCountEvents"] = "%d |4event:events;"
 
     -- List item tooltips
     L["TooltipDefaultItemName"] = "Item"
-    L["TooltipChapterCount"] = "Available Content: %d chapters"
+    L["TooltipChapterCount"] = "Available Content: %d |4chapter:chapters;"
     L["TooltipCreatedBy"] = "Created by: %s"
     L["TooltipAllegiance"] = "Allegiance: %s"
     L["TooltipRace"] = "Race: %s"
@@ -114,8 +117,6 @@ if L then
     L["BookEmptyPromptFaction"] = "Select a faction from the list to read its chronicle."
 
     -- Timeline toolbar button glyphs, and the separator in the visible-range readout
-    L["Zoom Out"] = "-"
-    L["Zoom In"] = "+"
     L["Previous Page"] = "<"
     L["Next Page"] = ">"
     L["RangeSeparator"] = " to "
@@ -124,10 +125,9 @@ if L then
     -- Timeline density legend and period tooltips. The legend labels are format strings filled from
     -- config.timeline.densityTiers: the thresholds must never be written out here, or the legend becomes
     -- a second, drifting copy of the ladder the crystals actually use.
-    L["TimelineDensityLegendUnder"] = "< %d"
     L["TimelineDensityLegendOver"] = "%d+"
     L["TimelinePeriodTooltipSpan"] = "Years %d to %d"
-    L["TimelinePeriodTooltipCount"] = "%d events"
+    L["TimelinePeriodTooltipCount"] = "%d |4event:events;"
     L["TimelinePeriodTooltipMore"] = "and %d more"
     L["EventTypesDescription"] = "Configure which types of events to display in the timeline and event lists."
     L["CollectionsDescription"] = "Enable or disable event collections to customize which content is available."
@@ -154,7 +154,6 @@ if L then
     L["BOOK_FRONT_META_SEPARATOR"] = " · "
     L["BOOK_FRONT_MORE"] = "+ %d more"
     -- Related events on the front matter. Previous/next wrap the "Year n . Label" text of the neighbour.
-    L["BOOK_FRONT_CHRONICLE"] = "In the chronicle"
     L["BOOK_FRONT_PREVIOUS"] = "« %s"
     L["BOOK_FRONT_NEXT"] = "%s »"
     L["BOOK_FRONT_APPEARS_IN"] = "Appears in %d events"
@@ -171,7 +170,9 @@ if L then
     L["BOOK_CONTENTS_PAGE_N"] = "%d"
     -- Empty book state, before the reader has selected anything
     L["BOOK_EMPTY_COLLECTIONS"] = "%d collections"
+    L["BOOK_EMPTY_COLLECTIONS_ONE"] = "%d collection"
     L["BOOK_EMPTY_ENTITIES"] = "%d entries"
+    L["BOOK_EMPTY_ENTITIES_ONE"] = "%d entry"
     -- Dates
     L["BOOK_DATE_YEAR"] = "Year %d"
     L["BOOK_DATE_YEARS_RANGE"] = "Years %d - %d"

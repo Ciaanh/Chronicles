@@ -26,6 +26,11 @@ T.describe("StringUtils", function()
         assert_.isFalse(StringUtils.ContainsHTML("<p>not a document</p>"))
     end)
 
+    T.it("Upper covers accented letters and leaves other bytes alone", function()
+        assert_.equals(StringUtils.Upper("année à œuvre"), "ANNÉE À ŒUVRE")
+        assert_.equals(StringUtils.Upper("3 ÷ 2 · É"), "3 ÷ 2 · É")
+    end)
+
     T.it("ContainsHTML treats an empty string as plain text", function()
         assert_.isFalse(StringUtils.ContainsHTML(""))
     end)

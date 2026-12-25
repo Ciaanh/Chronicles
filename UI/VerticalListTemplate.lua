@@ -113,8 +113,6 @@ function VerticalListItemMixin:OnClick()
 end
 
 function VerticalListItemMixin:OnEnter()
-    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
-
     if self.Item then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(self.Item.name or Locale["TooltipDefaultItemName"], 1, 1, 1)
@@ -181,6 +179,7 @@ function VerticalListMixin:OnLoad()
     self.currentSearchTerm = ""
     -- Set by EntityFilterStripTemplate's chips; a value the search box cannot express
     self.currentFieldFilter = nil
+    self.currentCollectionFilter = nil
     self.currentLetterFilter = nil
 
     -- Configure search box
@@ -350,12 +349,13 @@ function VerticalListMixin:RefreshItemList()
     self.allItems = toSortedItemArray(items)
 
     -- Every filter, in order: the strip's letter as an anchored initial match, the typed term from the
-    -- search box, then the field value from the strip's chips. They narrow together.
+    -- search box, then the collection or field value from the strip's chips. They narrow together.
     local filteredItems = self.allItems
     if self.currentLetterFilter then
         filteredItems = self:FilterItemsByName(filteredItems, "^" .. self.currentLetterFilter)
     end
     filteredItems = self:FilterItemsByName(filteredItems, self.currentSearchTerm)
+    filteredItems = self:FilterItemsByCollection(filteredItems, self.currentCollectionFilter)
     filteredItems = self:FilterItemsByField(filteredItems, self.currentFieldFilter)
 
     self:DisplayItems(filteredItems)
@@ -479,6 +479,28 @@ function VerticalListMixin:FilterItemsByField(items, value)
     local filtered = {}
     for _, item in ipairs(items) do
         if item.allegiance == value or item.race == value then
+            table.insert(filtered, item)
+        end
+    end
+
+    return filtered
+end
+
+--[[
+    Filter the rail to one collection
+
+    @param items [table] Sequential array of entries
+    @param collectionName [string|nil] Collection a record was registered under, nil for no filter
+    @return [table] Sequential array
+]]
+function VerticalListMixin:FilterItemsByCollection(items, collectionName)
+    if not collectionName then
+        return items
+    end
+
+    local filtered = {}
+    for _, item in ipairs(items) do
+        if item.source == collectionName then
             table.insert(filtered, item)
         end
     end

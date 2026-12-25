@@ -58,6 +58,17 @@ function TimelineMixin:InitializeStateSubscriptions()
                 callback = function(newStep)
                     self:UpdateZoomLevelIndicator(newStep)
                 end
+            },
+            {
+                -- The search's message describes the searched year, so it goes when another period is
+                -- selected
+                key = private.Core.StateManager.buildUIStateKey("selectedPeriod"),
+                id = (self:GetName() or "TimelineMixin") .. "_SelectedPeriod",
+                callback = function(newPeriod)
+                    if not newPeriod or not newPeriod.isYearSpecific then
+                        self:ShowYearStatus(nil)
+                    end
+                end
             }
         }
     end
@@ -534,6 +545,7 @@ end
 
 function TimelineMixin:OnDateSearchTextChanged()
     self:UpdateDateSearchPlaceholder()
+    self:ShowYearStatus(nil)
 end
 
 function TimelineMixin:UpdateDateSearchPlaceholder()
@@ -565,6 +577,22 @@ function TimelineMixin:OnDateSearchButtonClick()
     self:PerformDateSearch()
 end
 
+--[[
+    Answer a year search next to the box: how many events the year holds, or why the input was refused
+
+    @param message [string|nil] Localised text; nil clears the line
+    @param isError [boolean|nil] Drawn in red when the input was refused
+]]
+function TimelineMixin:ShowYearStatus(message, isError)
+    local status = self.Navigator and self.Navigator.YearStatus
+    if not status then
+        return
+    end
+
+    status:SetText(message or "")
+    status:SetTextColor((isError and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR):GetRGB())
+end
+
 function TimelineMixin:PerformDateSearch()
     if not self.DateSearchInput then
         return
@@ -574,15 +602,10 @@ function TimelineMixin:PerformDateSearch()
     if not searchText or searchText == "" then
         return
     end
-    -- Rejections are reported to chat, the same channel the data layer uses for user-facing errors.
-    -- Silently returning leaves the box looking broken: the text stays, nothing moves.
-    local function reportRejection(message)
-        print(private.constants.colors.red .. message .. "|r")
-    end
 
     local year = tonumber(searchText)
-    if not year then
-        reportRejection(Locale["Invalid year format. Please enter a number (e.g., -10000, 25, 2024)"])
+    if not year or year ~= math.floor(year) then
+        self:ShowYearStatus(Locale["TimelineYearInvalid"], true)
         return
     end
 
@@ -590,12 +613,13 @@ function TimelineMixin:PerformDateSearch()
     local maxYear = private.constants.config.futur
 
     if year < minYear or year > maxYear then
-        reportRejection(string.format(Locale["Year must be between %d and %d"], minYear, maxYear))
+        self:ShowYearStatus(string.format(Locale["TimelineYearOutOfRange"], minYear, maxYear), true)
         return
     end
 
     self:NavigateToYear(year)
-    self:DisplayEventsForYear(year)
+    local count = self:DisplayEventsForYear(year) or 0
+    self:ShowYearStatus(count > 0 and string.format(Locale["ListCountEvents"], count) or Locale["TimelineYearEmpty"])
     self.DateSearchInput:ClearFocus()
 end
 
@@ -614,6 +638,12 @@ function TimelineMixin:NavigateToYear(year)
     end
 end
 
+--[[
+    Select a single year, listing only its events
+
+    @param year [number]
+    @return [number|nil] How many events the year holds
+]]
 function TimelineMixin:DisplayEventsForYear(year)
     if not year or not private.Core then
         return
@@ -629,13 +659,6 @@ function TimelineMixin:DisplayEventsForYear(year)
     local filteredEvents = eventsProvider
     if private.Core.Events and private.Core.Events.FilterEvents then
         filteredEvents = private.Core.Events.FilterEvents(eventsProvider)
-    end
-
-    -- A valid year that simply holds nothing would otherwise look identical to a failed search.
-    if #filteredEvents > 0 then
-        print(string.format(Locale["Found %d events for year %d"], #filteredEvents, year))
-    else
-        print(string.format(Locale["No events found for year %d"], year))
     end
 
     local stateManager = private.Core.StateManager
@@ -664,6 +687,8 @@ function TimelineMixin:DisplayEventsForYear(year)
         },
         "TimelineMixin:DisplayEventsForYear"
     )
+
+    return #filteredEvents
 end
 
 function TimelineMixin:FallbackNavigateToYear(year)
@@ -875,9 +900,7 @@ function TimelinePeriodMixin:OnDisplayTimelinePeriod(periodData)
 
     local selectedPeriodKey = private.Core.StateManager.buildUIStateKey("selectedPeriod")
     local selectedPeriod = private.Core.StateManager.getState(selectedPeriodKey)
-    local isSelected =
-        selectedPeriod and periodData and selectedPeriod.lower == periodData.lower and
-        selectedPeriod.upper == periodData.upper
+    local isSelected = private.Core.Data.TimelineBusiness.isPeriodSelected(periodData, selectedPeriod)
 
     if (periodData ~= nil and periodData.hasEvents) then
         self.Text:SetText(periodData.nbEvents)

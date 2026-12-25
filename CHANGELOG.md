@@ -90,6 +90,7 @@ parts of it agree with each other.
   130 x 25 and were squashed or smeared on every other size; the timeline's year labels keep them.
 - One row template for all three rails, 88 high instead of 110 and 120, with the art centred and the
   label at 13px instead of 11.
+- Hovering a row no longer plays a sound.
 - Clicking a row lights it, on every rail. The whole state path existed; `SetSelected` drew nothing.
 - The Events rail has a search box and a count label, matching the other two. It filters within the
   selected period, which is what the timeline put there. Hover tooltips come free with the shared row.
@@ -120,7 +121,14 @@ parts of it agree with each other.
 - The event-density ladder moved to `private.constants.config.timeline`, from a file-local with two
   would-be consumers. `TimelineBusiness.getEventDensityTexture` is the only thing that walks it.
 
+- A year search answers next to its box, in the window, instead of in the chat: how many events the year
+  holds, or why the input was refused. The period holding the year stays highlighted.
+
 ### Characters and Factions
+- The filter strip has a chip per collection, with its count, and an "All" chip that clears the filter.
+  It only offered allegiances and races, which the shipped records do not carry, so the row was empty.
+  Chips are as wide as their text and wrap; past three lines a "+N" chip names the rest.
+- The selected letter or chip is gold with a stronger glow, like the other selected controls.
 - The search box and the count sit in a panel in the top-left corner, above the rail, the way the
   Events tab's Navigator does; the rail below holds only bookmarks and gains the room they took.
 - The 175px band both tabs left empty now holds a filter strip: an A to Z jump row and allegiance or
@@ -139,7 +147,21 @@ parts of it agree with each other.
 - The feedback line sits under the content column, fades after three seconds, and says when a toggle
   has emptied the timeline instead of leaving a blank rail as the only evidence.
 
+- The pages are filled when the panel opens. The event types were built while the addon's files load,
+  before the saved settings: every box was ticked whatever was saved, and none had its event count.
+  A plugin registered after login is listed too.
+- The panel lights the category it reopens on; Event types stayed lit over the Collections page.
+- Collections are listed in a fixed order, the shipped ones first, instead of a random one per session.
+
+### Window and language
+- The window shrinks to fit the screen when it is larger than it (a UI scale near 1, or a 4:3 screen),
+  and comes back to the same spot at another scale.
+- The window opens and closes in combat, from the minimap button, `/chronicles` and its close button.
+- French interface (`Locales/frFR.lua`), tabs included. The chronicle itself is in English only.
+- Counts agree in number ("1 event").
+
 ### Conformance
+- The TOC targets 12.1.7 (`120107`).
 - Hardcoded font colours in `Settings.lua` use `NORMAL_FONT_COLOR` / `HIGHLIGHT_FONT_COLOR`; the gold
   literal on `ChroniclesFontFamily_Shadow_Medium` uses `NORMAL_FONT_COLOR`; the two hardcoded
   `SetFont` overrides on checkbox labels are gone, so the font families' CJK members apply again.
@@ -148,6 +170,9 @@ parts of it agree with each other.
 - The timeline's last unlocalised literal, `"Year " .. year`, is `L["TimelineYearLabel"]`.
 
 ### Fixes
+- The timeline moves to the period of an era, a year search or an event opened from a link. The page
+  was computed and saved but not drawn, so the grid stayed where it was until the next page turn.
+- Changing a setting no longer empties the event rail: it lists the selected period again.
 - Clicking an empty timeline cell no longer raises a Lua error. When there are fewer periods than the
   page holds (most collections switched off, for instance) the trailing cells carry no data, and
   `TimelinePeriodMixin:OnClick` indexed it anyway.
@@ -164,7 +189,9 @@ parts of it agree with each other.
 - Same-year events with no `order` sort instead of erroring on `nil < number`.
 
 ### Tests
-- 133 specs, up from 67. New: `HTMLBuilder_spec` (page counting, authored order, the mapping, and the
+- `UIIntegration_spec` runs the whole addon against a mock widget API (`tests/ui_harness.lua`): saved
+  settings, navigation, rail, filter strip and window together, plus frFR covering every enUS key.
+- 193 specs, up from 67. New: `HTMLBuilder_spec` (page counting, authored order, the mapping, and the
   document-to-spread conversion), `FrontMatter_spec` (both reference shapes, the case mismatch, the
   cap), `VerticalListItem_spec` (the row's `Init` and `OnClick` shapes, both of which fail silently,
   plus the rail's anchored and field filters). Extended: `TimelineBusiness_spec` (the density ladder's

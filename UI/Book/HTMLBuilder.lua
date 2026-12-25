@@ -199,7 +199,7 @@ function HTMLBuilder.CreateSectionHeading(text)
         return ""
     end
 
-    return string.format("<br/><h2>|c%s%s|r</h2>", HTMLBuilder.SECTION_HEADING_COLOR, EscapeHTML(string.upper(text)))
+    return string.format("<br/><h2>|c%s%s|r</h2>", HTMLBuilder.SECTION_HEADING_COLOR, EscapeHTML(private.Core.Utils.StringUtils.Upper(text)))
 end
 
 -- ARGB for the colour escape. 4A3218, not the board's 6A5433: on the spellbook parchment 6A5433 read as a
